@@ -1,0 +1,6 @@
+{
+  "name": "Ceritacita",
+  "description": "Ceritacita — Sebuah platform reflektif peribadi untuk berkongsi idea, realiti, dan sela kehidupan antara rasa dan realiti.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

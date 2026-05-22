@@ -1,0 +1,160 @@
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sora: "Sora", sans-serif;
+  --font-inter: "Inter", sans-serif;
+  
+  --color-sand: #f8f5f2;         /* Warm background bone/stone cream */
+  --color-sand-light: #fdfcfb;   /* Soft lighter off-white for elements */
+  --color-sand-dark: #e5e0d8;    /* Natural light grey-clay border */
+  --color-crimson: #4a7c59;      /* Forest Green as signature primary accent */
+  --color-crimson-hover: #3a6246;/* Deep forest green for hover interactions */
+  --color-charcoal: #2d2d2b;     /* Main deep mossy charcoal text */
+  --color-charcoal-light: #3c3c3b; /* Readable charcoal body */
+  --color-paper: #ffffff;        /* Pure white paper blocks */
+  --color-terracotta: #8c6b5d;   /* Warm earthy terracotta brown accent for Section B / Sela */
+  --color-terracotta-hover: #755548; /* Darker terracotta tone */
+  --color-clay: #c4beb3;         /* Neutral clay element line accent */
+}
+
+/* Custom Scrollbar Styles with Natural Tones */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f8f5f2;
+}
+::-webkit-scrollbar-thumb {
+  background: #c4beb3;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #b2aba0;
+}
+
+/* Custom Typography & Formatting for Content Readers with Natural Tones */
+.article-body {
+  font-family: "Inter", sans-serif;
+  font-size: 17px;
+  line-height: 1.8;
+  color: #3c3c3b;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.article-body h2 {
+  font-family: "Sora", sans-serif;
+  font-weight: 600;
+  font-size: 1.5rem;
+  color: #2d2d2b;
+  margin-top: 2rem;
+  margin-bottom: 1rem;
+  line-height: 1.35;
+}
+
+.article-body h3 {
+  font-family: "Sora", sans-serif;
+  font-weight: 600;
+  font-size: 1.25rem;
+  color: #2d2d2b;
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+  line-height: 1.35;
+}
+
+.article-body p {
+  margin-bottom: 1.50rem;
+}
+
+.article-body strong {
+  font-weight: 600;
+  color: #2d2d2b;
+}
+
+.article-body em {
+  font-style: italic;
+}
+
+.article-body ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.article-body ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.article-body li {
+  margin-bottom: 0.5rem;
+}
+
+.article-body a {
+  color: #4a7c59;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  transition: color 0.2s ease;
+}
+
+.article-body a:hover {
+  color: #3a6246;
+}
+
+/* Simple Editor styles inside Admin Dashboard */
+.editor-preview h2 {
+  font-family: "Sora", sans-serif;
+  font-size: 1.4rem;
+  font-weight: 600;
+  margin-top: 1.5rem;
+  margin-bottom: 1rem;
+}
+.editor-preview p {
+  margin-bottom: 1rem;
+}
+.editor-preview ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin-bottom: 1rem;
+}
+.editor-preview ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+/* SVG Line Drawing Path Animations */
+@keyframes drawPath {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animated-path {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: drawPath 1.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.animated-path-delay-1 {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: drawPath 1.8s cubic-bezier(0.4, 0, 0.2, 1) 0.6s forwards;
+}
+
+.animated-path-delay-2 {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: drawPath 1.8s cubic-bezier(0.4, 0, 0.2, 1) 1.2s forwards;
+}
+
+/* Background grid styling with natural paper texture */
+.paper-grid {
+  background-size: 24px 24px, auto;
+  background-image: linear-gradient(to right, rgba(140, 136, 128, 0.06) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(140, 136, 128, 0.06) 1px, transparent 1px),
+                    url('https://www.transparenttextures.com/patterns/natural-paper.png');
+}

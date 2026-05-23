@@ -106,6 +106,26 @@ export default function MobileHome({ onNavigate }: MobileHomeProps) {
           </div>
         </button>
 
+        {/* SECTION C: PORTAL PENTADBIR */}
+        <button 
+          onClick={() => onNavigate('/admin')}
+          className="w-full bg-[#faf9f3] border border-crimson/25 hover:border-crimson rounded-lg px-6 py-4 flex items-center justify-between text-left shadow-sm transition-all active:translate-y-[1px]"
+          id="nav-admin-mobile"
+        >
+          <div className="flex items-center space-x-3">
+            <div className="w-8 h-8 rounded bg-crimson/10 text-crimson flex items-center justify-center">
+              <span className="text-sm">🔑</span>
+            </div>
+            <div>
+              <span className="text-[9px] uppercase tracking-[0.15em] text-crimson font-bold block">Sistem Utama</span>
+              <span className="font-sora text-xs font-semibold text-charcoal">Portal Pentadbir</span>
+            </div>
+          </div>
+          <div className="text-crimson text-[11px] font-mono font-medium">
+            Masuk &rarr;
+          </div>
+        </button>
+
       </div>
 
       {/* 3. Footer Zen Quote */}

@@ -6,6 +6,8 @@ interface MindMapProps {
   onNavigate: (route: string) => void;
 }
 
+const clamp = (val: number, min: number, max: number) => Math.min(max, Math.max(min, val));
+
 export default function MindMap({ onNavigate }: MindMapProps) {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [step, setStep] = useState(0); // 0: Ceritacita, 1: Cerita revealed, 2: Idea & Realiti, 3: Sela revealed
@@ -58,9 +60,10 @@ export default function MindMap({ onNavigate }: MindMapProps) {
 
   // Click handler to zoom and navigate
   const handleNodeClick = (nodeName: string, route: string) => {
-    if (step < 1 && nodeName === 'cerita') return;
-    if (step < 2 && (nodeName === 'idea' || nodeName === 'realiti')) return;
-    if (step < 3 && nodeName === 'sela') return;
+    // Relaxed scroll limits for optimal clickability and natural UX
+    if (nodeName === 'cerita' && scrollProgress < 10) return;
+    if ((nodeName === 'idea' || nodeName === 'realiti') && (scrollProgress < 20 || !isCeritaActive)) return;
+    if (nodeName === 'sela' && scrollProgress < 45) return;
 
     if (nodeName === 'cerita') {
       setIsCeritaActive(!isCeritaActive);
@@ -68,7 +71,7 @@ export default function MindMap({ onNavigate }: MindMapProps) {
     }
 
     setZoomedNode(nodeName);
-    // Delay routing to let zoom transition finalize (750ms)
+    // Delay routing to let zoom transition finalize (850ms)
     setTimeout(() => {
       onNavigate(route);
       setZoomedNode(null);
@@ -86,7 +89,7 @@ export default function MindMap({ onNavigate }: MindMapProps) {
     
     if (zoomedNode === 'idea') {
       originX = '16%';
-      originY = '27%';
+      originY = '27.5%';
     } else if (zoomedNode === 'realiti') {
       originX = '16%';
       originY = '60%';
@@ -103,19 +106,45 @@ export default function MindMap({ onNavigate }: MindMapProps) {
     };
   };
 
-  // Parallax transform calculation for elements
-  const getParallaxStyle = (depth: number) => {
-    if (zoomedNode) return {};
+  // Helper to generate smooth responsive styles for the interactive nodes
+  const getNodeStyle = (depth: number, progressFactor: number, baseLeft: string, baseTop: string) => {
+    const isZoomed = zoomedNode !== null;
+    const parallaxX = isZoomed ? 0 : mousePos.x * depth * 12;
+    const parallaxY = isZoomed ? 0 : mousePos.y * depth * 12;
+    const scale = 0.88 + 0.12 * progressFactor;
+    
+    // We use a baseline opacity of 0.45 so all nodes are beautifully readable at any scroll stage,
+    // scaling up to 1.0 when active/revealed.
+    const opacity = 0.45 + 0.55 * progressFactor;
+    
     return {
-      transform: `translate(${mousePos.x * depth * 15}px, ${mousePos.y * depth * 15}px)`,
-      transition: 'transform 0.2s cubic-bezier(0.25, 1, 0.5, 1)'
+      left: baseLeft,
+      top: baseTop,
+      opacity: opacity,
+      transform: `translate(calc(-50% + ${parallaxX}px), calc(-50% + ${parallaxY}px)) scale(${scale})`,
+      pointerEvents: (progressFactor > 0.15 || isCeritaActive || baseLeft === '50%') ? ('auto' as const) : ('none' as const),
+      transition: 'opacity 0.4s ease-out, transform 0.25s cubic-bezier(0.25, 1, 0.5, 1)',
     };
   };
 
-  // Safe lengths for SVG dashed animations
-  const p1Visible = step >= 1;
-  const p2Visible = step >= 2;
-  const p3Visible = step >= 3;
+  // Dynamic continuous progress factors to bind opacity, scale, and line drawings to scroll
+  // Range 5% to 25%: Ceritacita to Cerita
+  const p1 = clamp((scrollProgress - 5) / 20, 0, 1);
+  
+  // Range 10% to 30%: Cerita node fade-in
+  const n2 = clamp((scrollProgress - 10) / 20, 0, 1);
+
+  // Range 20% to 45%: Cerita to Idea/Realiti lines
+  const p2 = clamp((scrollProgress - 20) / 25, 0, 1);
+
+  // Range 25% to 50%: Idea and Realiti nodes fade-in
+  const n34 = clamp((scrollProgress - 25) / 25, 0, 1);
+
+  // Range 40% to 65%: Ceritacita to Sela line
+  const p3 = clamp((scrollProgress - 40) / 25, 0, 1);
+
+  // Range 45% to 70%: Sela node fade-in
+  const n5 = clamp((scrollProgress - 45) / 25, 0, 1);
 
   return (
     <div 
@@ -134,29 +163,72 @@ export default function MindMap({ onNavigate }: MindMapProps) {
         <div className="absolute top-[20%] left-[15%] w-96 h-96 rounded-full bg-sand-light blur-[100px] opacity-40 mix-blend-multiply pointer-events-none" />
         <div className="absolute bottom-[20%] right-[15%] w-96 h-96 rounded-full bg-sand-light blur-[100px] opacity-40 mix-blend-multiply pointer-events-none" />
         
-        {/* Top Header Information */}
-        <div className="absolute top-8 left-10 flex flex-col">
-          <span className="text-xs uppercase tracking-[0.3em] font-medium text-charcoal/40">Jurnal Reflektif</span>
-          <span className="text-sm font-light text-charcoal/80 mt-1 font-sora">Antara Rasa dan Realiti</span>
-        </div>
+        {/* Top Header Information & Navigation */}
+        <header className="absolute top-8 left-6 right-6 md:left-10 md:right-10 flex flex-col md:flex-row items-center justify-between gap-4 z-30">
+          <div className="flex flex-col items-center md:items-start text-center md:text-left select-none pointer-events-auto cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+            <h1 className="text-xl font-bold tracking-[0.25em] text-charcoal font-sora uppercase">Ceritacita</h1>
+            <span className="text-xs italic text-charcoal/50 mt-0.5">Antara Rasa dan Realiti</span>
+          </div>
+          
+          <div className="flex flex-wrap items-center justify-center gap-5 md:gap-6 pointer-events-auto">
+            <nav className="flex items-center gap-4 md:gap-6 text-[11px] font-semibold tracking-widest text-[#6b665d] uppercase font-sora bg-paper/75 backdrop-blur-md px-6 py-2.5 rounded-full border border-sand-dark/30 shadow-[0_2px_12px_rgba(0,0,0,0.02)]">
+              <button 
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="hover:text-crimson cursor-pointer transition-colors"
+                id="nav-beranda-desktop"
+              >
+                Beranda
+              </button>
+              <button 
+                onClick={() => onNavigate('/idea')}
+                className="hover:text-crimson cursor-pointer transition-colors"
+                id="nav-idea-desktop"
+              >
+                Idea
+              </button>
+              <button 
+                onClick={() => onNavigate('/realiti')}
+                className="hover:text-crimson cursor-pointer transition-colors"
+                id="nav-realiti-desktop"
+              >
+                Realiti
+              </button>
+              <button 
+                onClick={() => onNavigate('/sela')}
+                className="hover:text-crimson cursor-pointer transition-colors"
+                id="nav-sela-desktop"
+              >
+                Sela
+              </button>
+              <div className="w-[1.2px] h-3 bg-charcoal/15" />
+              <button 
+                onClick={() => onNavigate('/admin')}
+                className="text-crimson hover:text-crimson font-bold flex items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-105"
+                title="Bilik Kawalan Pentadbir"
+                id="nav-admin-desktop"
+              >
+                <span>Pentadbir</span>
+                <span className="text-xs">🔑</span>
+              </button>
+            </nav>
 
-        {/* Top Scroll Indicator */}
-        <div className="absolute top-8 right-10 flex items-center space-x-6 text-xs text-charcoal/40 font-mono">
-          <div className="flex flex-col items-end">
-            <span>PROGRES</span>
-            <span className="text-crimson font-medium text-sm mt-0.5">{Math.round(scrollProgress)}%</span>
+            {/* Fused Scroll Percentage Progress bar */}
+            <div className="hidden lg:flex items-center space-x-4 text-[10px] text-charcoal/40 font-mono bg-paper/40 px-4 py-2 bg-paper/50 backdrop-blur border border-sand-dark/20 rounded-full select-none">
+              <span>PROGRES</span>
+              <span className="text-crimson font-bold text-[11px]">{Math.round(scrollProgress)}%</span>
+              <div className="w-12 h-[2px] bg-charcoal/10 relative overflow-hidden rounded">
+                <div 
+                  className="absolute left-0 top-0 h-full bg-crimson transition-all duration-150"
+                  style={{ width: `${scrollProgress}%` }}
+                />
+              </div>
+            </div>
           </div>
-          <div className="w-16 h-[2px] bg-charcoal/10 relative overflow-hidden">
-            <div 
-              className="absolute left-0 top-0 h-full bg-crimson transition-all duration-150"
-              style={{ width: `${scrollProgress}%` }}
-            />
-          </div>
-        </div>
+        </header>
 
         {/* Centered Instructions with scroll hint */}
         <AnimatePresence>
-          {step === 0 && (
+          {scrollProgress < 15 && (
             <motion.div 
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 0.7, y: 0 }}
@@ -180,7 +252,7 @@ export default function MindMap({ onNavigate }: MindMapProps) {
 
         {/* Canvas containing Mind Map Nodes */}
         <div 
-          className="relative w-full max-w-[1200px] h-[800px] transition-all duration-300"
+          className="relative w-full max-w-[1000px] aspect-[1000/800] transition-all duration-300"
           style={getZoomStyle()}
         >
           {/* 1. Connecting curved lines Layer using SVG Bezier Connectors */}
@@ -214,194 +286,227 @@ export default function MindMap({ onNavigate }: MindMapProps) {
               </marker>
             </defs>
 
-            {/* Path 1: Ceritacita -> Cerita. Curve path: (500,400) to (320,350) */}
-            {p1Visible && (
-              <path 
-                d="M 500 400 C 440 400, 380 350, 323 350" 
-                fill="none" 
-                stroke="#4a7c59" 
-                strokeWidth={isCeritaActive ? "2.5" : "1.5"}
-                className="animated-path"
-                markerEnd="url(#marker-arrow)"
-              />
-            )}
+            {/* Path 1: Ceritacita -> Cerita. Stopped outside the right edge of Cerita pill */}
+            <path 
+              d="M 500 400 C 460 400, 420 370, 395 365" 
+              fill="none" 
+              stroke="#4a7c59" 
+              strokeWidth={isCeritaActive ? "2.5" : "1.5"}
+              markerEnd="url(#marker-arrow)"
+              style={{
+                strokeDasharray: '1000',
+                strokeDashoffset: 1000 - p1 * 1000,
+                opacity: p1,
+                transition: 'stroke-dashoffset 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease, stroke-width 0.3s ease'
+              }}
+            />
 
-            {/* Path 2a: Cerita -> Idea. Curve path: (320,350) to (163,220) */}
-            {p2Visible && (
-              <path 
-                d="M 320 350 C 260 350, 200 220, 163 220" 
-                fill="none" 
-                stroke={isCeritaActive ? "#4a7c59" : "#c4beb3"} 
-                strokeWidth="1.5"
-                className="animated-path-delay-1"
-                markerEnd={isCeritaActive ? "url(#marker-arrow)" : "url(#marker-arrow-dim)"}
-              />
-            )}
+            {/* Path 2a: Cerita -> Idea. Stopped outside top-right boundary of Idea circle */}
+            <path 
+              d="M 320 350 C 260 350, 230 275, 212 262" 
+              fill="none" 
+              stroke={isCeritaActive ? "#4a7c59" : "#c4beb3"} 
+              strokeWidth="1.5"
+              markerEnd={isCeritaActive ? "url(#marker-arrow)" : "url(#marker-arrow-dim)"}
+              style={{
+                strokeDasharray: '1000',
+                strokeDashoffset: 1000 - p2 * 1000,
+                opacity: p2,
+                transition: 'stroke-dashoffset 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease'
+              }}
+            />
 
-            {/* Path 2b: Cerita -> Realiti. Curve path: (320,350) to (163,480) */}
-            {p2Visible && (
-              <path 
-                d="M 320 350 C 260 350, 200 480, 163 480" 
-                fill="none" 
-                stroke={isCeritaActive ? "#4a7c59" : "#c4beb3"} 
-                strokeWidth="1.5"
-                className="animated-path-delay-1"
-                markerEnd={isCeritaActive ? "url(#marker-arrow)" : "url(#marker-arrow-dim)"}
-              />
-            )}
+            {/* Path 2b: Cerita -> Realiti. Stopped outside top-right boundary of Realiti circle */}
+            <path 
+              d="M 320 350 C 260 350, 230 425, 212 438" 
+              fill="none" 
+              stroke={isCeritaActive ? "#4a7c59" : "#c4beb3"} 
+              strokeWidth="1.5"
+              markerEnd={isCeritaActive ? "url(#marker-arrow)" : "url(#marker-arrow-dim)"}
+              style={{
+                strokeDasharray: '1000',
+                strokeDashoffset: 1000 - p2 * 1000,
+                opacity: p2,
+                transition: 'stroke-dashoffset 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease'
+              }}
+            />
 
-            {/* Path 3: Ceritacita -> Sela. Curve path: (500,400) to (717,400) */}
-            {p3Visible && (
-              <path 
-                d="M 500 400 C 580 400, 640 400, 717 400" 
-                fill="none" 
-                stroke="#8c6b5d" 
-                strokeWidth="1.5"
-                className="animated-path-delay-2"
-                markerEnd="url(#marker-arrow)"
-              />
-            )}
+            {/* Path 3: Ceritacita -> Sela. Stopped outside left boundary of Sela circle */}
+            <path 
+              d="M 500 400 C 550 400, 600 400, 643 400" 
+              fill="none" 
+              stroke="#8c6b5d" 
+              strokeWidth="1.5"
+              markerEnd="url(#marker-arrow)"
+              style={{
+                strokeDasharray: '1000',
+                strokeDashoffset: 1000 - p3 * 1000,
+                opacity: p3,
+                transition: 'stroke-dashoffset 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease'
+              }}
+            />
           </svg>
 
           {/* 2. Interactive Nodes Nodes Layer */}
           
           {/* Node 1: CENTER NODE - CERITACITA */}
           <div 
-            className="absolute left-[500px] top-[400px] -translate-x-1/2 -translate-y-1/2 pointer-events-auto"
-            style={getParallaxStyle(0.3)}
+            className="absolute pointer-events-auto z-20"
+            style={getNodeStyle(0.3, 1, '50%', '50%')}
           >
             <div className="flex flex-col items-center">
               {/* Vertical Calligraphic Layout based on uploaded design */}
-              <div className="bg-crimson text-white ring-8 ring-crimson/10 shadow-xl border border-white/10 w-48 h-48 rounded-full flex flex-col items-center justify-center space-y-3 p-6 text-center select-none">
-                {/* Jawi/Arabic Typography Styled vector graphic decoration */}
-                <div className="relative w-16 h-20 flex flex-col items-center justify-center scale-75 -my-2">
-                  {/* Calligraphy marks (diamonds) */}
-                  <div className="absolute top-0 right-1 w-2 w-2 bg-sand-light rotate-45" />
-                  <div className="absolute top-3 right-0.5 w-2 w-2 bg-sand-light rotate-45" />
-                  <div className="absolute bottom-4 left-0.5 w-2 w-2 bg-sand-light rotate-45" />
-                  <div className="absolute bottom-7 left-1.5 w-2 w-2 bg-sand-light rotate-45" />
-                  
-                  {/* Calligraphic letter styling curves representation */}
-                  <svg className="w-12 h-16 text-white" viewBox="0 0 60 100" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round">
-                    {/* Artistic symbolics resembling vertical script curves of Malay calligraph */}
-                    <path d="M 50 15 C 20 10, 10 30, 35 45 C 50 55, 10 60, 20 85" />
-                    <path d="M 40 45 C 10 40, 20 65, 45 75" />
-                  </svg>
+              <div className="bg-paper border border-sand-dark shadow-[0_15px_50px_rgba(40,38,36,0.06)] rounded-full flex flex-col items-center justify-center text-center select-none w-72 h-72 ring-8 ring-sand-light/50 p-6 relative">
+                {/* Two Stacked Calligraphy Symbols from user's authentic design */}
+                <div className="flex flex-col items-center -space-y-4 mt-2">
+                  {/* Symbol 1 */}
+                  <div className="relative w-[70px] h-[72px] flex items-center justify-center">
+                    {/* Diamonds */}
+                    <div className="absolute top-0 right-1.5 flex flex-col items-center -space-y-[1px]">
+                      <div className="w-[5px] h-[5px] bg-[#BA1E25] rotate-45" />
+                      <div className="flex space-x-[2px] -mt-[0.5px]">
+                        <div className="w-[5px] h-[5px] bg-[#BA1E25] rotate-45" />
+                        <div className="w-[5px] h-[5px] bg-[#BA1E25] rotate-45" />
+                      </div>
+                    </div>
+                    <div className="absolute top-1/2 -translate-y-1/2 left-0 flex flex-col space-y-[4px]">
+                      <div className="w-[5px] h-[5px] bg-[#BA1E25] rotate-45" />
+                      <div className="w-[5px] h-[5px] bg-[#BA1E25] rotate-45" />
+                    </div>
+                    <div className="absolute bottom-2 right-2 flex flex-col space-y-[4px]">
+                      <div className="w-[5px] h-[5px] bg-[#BA1E25] rotate-45" />
+                      <div className="w-[5px] h-[5px] bg-[#BA1E25] rotate-45" />
+                    </div>
+                    
+                    {/* Calligraphy curves */}
+                    <svg className="w-14 h-[64px] text-charcoal" viewBox="0 0 60 100" fill="none" stroke="currentColor" strokeWidth="5.5" strokeLinecap="round">
+                      <path d="M 50 15 C 20 10, 10 30, 35 45 C 50 55, 10 60, 20 85" />
+                      <path d="M 40 45 C 10 40, 20 65, 45 75" />
+                    </svg>
+                  </div>
+
+                  {/* Symbol 2 */}
+                  <div className="relative w-[70px] h-[72px] flex items-center justify-center">
+                    {/* Diamonds */}
+                    <div className="absolute top-0 right-1.5 flex flex-col items-center -space-y-[1px]">
+                      <div className="w-[5px] h-[5px] bg-[#BA1E25] rotate-45" />
+                      <div className="flex space-x-[2px] -mt-[0.5px]">
+                        <div className="w-[5px] h-[5px] bg-[#BA1E25] rotate-45" />
+                        <div className="w-[5px] h-[5px] bg-[#BA1E25] rotate-45" />
+                      </div>
+                    </div>
+                    <div className="absolute top-1/2 -translate-y-1/2 left-0 flex flex-col space-y-[4px]">
+                      <div className="w-[5px] h-[5px] bg-[#BA1E25] rotate-45" />
+                      <div className="w-[5px] h-[5px] bg-[#BA1E25] rotate-45" />
+                    </div>
+                    <div className="absolute bottom-2 right-2 flex flex-col space-y-[4px]">
+                      <div className="w-[5px] h-[5px] bg-[#BA1E25] rotate-45" />
+                      <div className="w-[5px] h-[5px] bg-[#BA1E25] rotate-45" />
+                    </div>
+                    
+                    {/* Calligraphy curves */}
+                    <svg className="w-14 h-[64px] text-charcoal" viewBox="0 0 60 100" fill="none" stroke="currentColor" strokeWidth="5.5" strokeLinecap="round">
+                      <path d="M 50 15 C 20 10, 10 30, 35 45 C 50 55, 10 60, 20 85" />
+                      <path d="M 40 45 C 10 40, 20 65, 45 75" />
+                    </svg>
+                  </div>
                 </div>
 
-                {/* Vertical Separator Line in white/opacity style */}
-                <div className="w-[1.5px] h-6 bg-white/20" />
-
                 {/* Spaced Elegant Primary Logo text */}
-                <h1 className="text-xs font-semibold tracking-[0.4em] text-white uppercase pl-1.5">
+                <h1 className="text-[11px] font-bold tracking-[0.55em] text-charcoal uppercase pl-1.5 mt-5 mb-3 select-none">
                   CERITACITA
                 </h1>
+
+                {/* Vertical Separator Line in Red/Crimson Brand Style */}
+                <div className="w-0.5 h-10 bg-[#BA1E25]" />
               </div>
             </div>
           </div>
 
           {/* Node 2: LEFT BRANCH 1 - CERITA CARD */}
-          <AnimatePresence>
-            {p1Visible && (
-              <motion.button 
-                initial={{ opacity: 0, scale: 0.85, x: '-50%', y: '-50%' }}
-                animate={{ opacity: 1, scale: 1, x: '-50%', y: '-50%' }}
-                exit={{ opacity: 0, scale: 0.85 }}
-                onClick={() => handleNodeClick('cerita', '')}
-                className={`absolute left-[320px] top-[350px] pointer-events-auto rounded-full px-8 py-5 border flex flex-col items-center cursor-pointer transition-all duration-300 text-center ${
-                  isCeritaActive 
-                    ? 'bg-crimson border-crimson text-white shadow-lg shadow-crimson/10' 
-                    : 'bg-paper border-sand-dark text-charcoal hover:border-crimson hover:shadow-md'
-                }`}
-                style={getParallaxStyle(0.6)}
-              >
-                <span className={`text-[9px] uppercase tracking-[0.25em] ${isCeritaActive ? 'text-white/70' : 'text-charcoal/40'}`}>Meneroka</span>
-                <span className="font-sora text-base font-semibold tracking-wide mt-1">Cerita</span>
-                <div className={`w-4 h-[1px] my-2 transition-colors duration-300 ${isCeritaActive ? 'bg-white/40' : 'bg-crimson/30'}`} />
-                <span className={`text-[9px] uppercase tracking-widest ${isCeritaActive ? 'text-white/70' : 'text-charcoal/50'}`}>Idea & Realiti</span>
-              </motion.button>
-            )}
-          </AnimatePresence>
+          <div 
+            className="absolute z-10"
+            style={getNodeStyle(0.6, n2, '32%', '43.75%')}
+          >
+            <button 
+              onClick={() => handleNodeClick('cerita', '')}
+              className={`rounded-full px-8 py-5 border flex flex-col items-center cursor-pointer transition-all duration-300 text-center hover:scale-105 active:scale-95 ${
+                isCeritaActive 
+                  ? 'bg-crimson border-crimson text-white shadow-lg shadow-crimson/10' 
+                  : 'bg-paper border-sand-dark text-charcoal hover:border-crimson hover:shadow-md'
+              }`}
+            >
+              <span className={`text-[9px] uppercase tracking-[0.25em] ${isCeritaActive ? 'text-white/70' : 'text-charcoal/40'}`}>Meneroka</span>
+              <span className="font-sora text-base font-semibold tracking-wide mt-1">Cerita</span>
+              <div className={`w-4 h-[1px] my-2 transition-colors duration-300 ${isCeritaActive ? 'bg-white/40' : 'bg-crimson/30'}`} />
+              <span className={`text-[9px] uppercase tracking-widest ${isCeritaActive ? 'text-white/70' : 'text-charcoal/50'}`}>Idea & Realiti</span>
+            </button>
+          </div>
 
           {/* Node 3: SUB-BRANCH LEFT A1 - IDEA */}
-          <AnimatePresence>
-            {p2Visible && (
-              <motion.button 
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ 
-                  opacity: isCeritaActive ? 1 : 0.6, 
-                  scale: isCeritaActive ? 1.05 : 0.95,
-                  x: '-50%', 
-                  y: '-50%',
-                  borderColor: isCeritaActive ? '#4a7c59' : '#e5e0d8'
-                }}
-                exit={{ opacity: 0, scale: 0.8 }}
-                onClick={() => handleNodeClick('idea', '/idea')}
-                className={`absolute left-[160px] top-[220px] pointer-events-auto bg-paper border-[1.5px] p-5 rounded-full w-32 shadow-[0_4px_15px_rgba(28,27,25,0.02)] cursor-pointer text-center group transition-all duration-300 ${
-                  isCeritaActive ? 'hover:shadow-[0_8px_25px_rgba(74,124,89,0.12)] hover:border-crimson hover:bg-crimson hover:text-white' : 'opacity-40 hover:opacity-100'
-                }`}
-                style={getParallaxStyle(0.8)}
-              >
-                <div className="absolute top-3.5 right-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-crimson group-hover:text-white">
-                  <ArrowUpRight size={13} />
-                </div>
-                <span className="text-[8px] uppercase tracking-[0.2em] text-crimson font-semibold group-hover:text-white/80">Bahagian A1</span>
-                <h3 className="font-sora text-sm font-semibold text-charcoal mt-1 group-hover:text-white transition-colors">Idea</h3>
-                <p className="text-[9px] text-charcoal/50 font-light mt-1.5 leading-relaxed group-hover:text-white/70">Impian & Pemikiran</p>
-              </motion.button>
-            )}
-          </AnimatePresence>
+          <div 
+            className="absolute z-10"
+            style={getNodeStyle(0.8, n34, '16%', '27.5%')}
+          >
+            <button 
+              onClick={() => handleNodeClick('idea', '/idea')}
+              disabled={!isCeritaActive}
+              className={`bg-paper border-[1.5px] p-5 rounded-full w-32 shadow-[0_4px_15px_rgba(28,27,25,0.02)] cursor-pointer text-center group transition-all duration-300 hover:scale-105 active:scale-95 ${
+                isCeritaActive 
+                  ? 'border-clay/50 hover:shadow-[0_8px_25px_rgba(74,124,89,0.12)] hover:border-crimson hover:bg-crimson hover:text-white' 
+                  : 'border-sand-dark/60 bg-paper/90 cursor-not-allowed'
+              }`}
+            >
+              <div className="absolute top-3.5 right-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-crimson group-hover:text-white">
+                <ArrowUpRight size={13} />
+              </div>
+              <span className={`text-[8px] uppercase tracking-[0.2em] font-semibold transition-colors ${isCeritaActive ? 'text-crimson group-hover:text-white/80' : 'text-charcoal/50'}`}>Bahagian A1</span>
+              <h3 className="font-sora text-sm font-semibold text-charcoal mt-1 group-hover:text-white transition-colors">Idea</h3>
+              <p className="text-[9px] text-charcoal/60 font-light mt-1.5 leading-relaxed group-hover:text-white/70">Impian & Pemikiran</p>
+            </button>
+          </div>
 
           {/* Node 4: SUB-BRANCH LEFT A2 - REALITI */}
-          <AnimatePresence>
-            {p2Visible && (
-              <motion.button 
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ 
-                  opacity: isCeritaActive ? 1 : 0.6, 
-                  scale: isCeritaActive ? 1.05 : 0.95,
-                  x: '-50%', 
-                  y: '-50%',
-                  borderColor: isCeritaActive ? '#4a7c59' : '#e5e0d8'
-                }}
-                exit={{ opacity: 0, scale: 0.8 }}
-                onClick={() => handleNodeClick('realiti', '/realiti')}
-                className={`absolute left-[160px] top-[480px] pointer-events-auto bg-paper border-[1.5px] p-5 rounded-full w-32 shadow-[0_4px_15px_rgba(28,27,25,0.02)] cursor-pointer text-center group transition-all duration-300 ${
-                  isCeritaActive ? 'hover:shadow-[0_8px_25px_rgba(74,124,89,0.12)] hover:border-crimson hover:bg-crimson hover:text-white' : 'opacity-40 hover:opacity-100'
-                }`}
-                style={getParallaxStyle(0.8)}
-              >
-                <div className="absolute top-3.5 right-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-crimson group-hover:text-white">
-                  <ArrowUpRight size={13} />
-                </div>
-                <span className="text-[8px] uppercase tracking-[0.2em] text-crimson font-semibold group-hover:text-white/80">Bahagian A2</span>
-                <h3 className="font-sora text-sm font-semibold text-charcoal mt-1 group-hover:text-white transition-colors">Realiti</h3>
-                <p className="text-[9px] text-charcoal/50 font-light mt-1.5 leading-relaxed group-hover:text-white/70">Kenyataan & Kejadian</p>
-              </motion.button>
-            )}
-          </AnimatePresence>
+          <div 
+            className="absolute z-10"
+            style={getNodeStyle(0.8, n34, '16%', '60%')}
+          >
+            <button 
+              onClick={() => handleNodeClick('realiti', '/realiti')}
+              disabled={!isCeritaActive}
+              className={`bg-paper border-[1.5px] p-5 rounded-full w-32 shadow-[0_4px_15px_rgba(28,27,25,0.02)] cursor-pointer text-center group transition-all duration-300 hover:scale-105 active:scale-95 ${
+                isCeritaActive 
+                  ? 'border-clay/50 hover:shadow-[0_8px_25px_rgba(74,124,89,0.12)] hover:border-crimson hover:bg-crimson hover:text-white' 
+                  : 'border-sand-dark/60 bg-paper/90 cursor-not-allowed'
+              }`}
+            >
+              <div className="absolute top-3.5 right-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-crimson group-hover:text-white">
+                <ArrowUpRight size={13} />
+              </div>
+              <span className={`text-[8px] uppercase tracking-[0.2em] font-semibold transition-colors ${isCeritaActive ? 'text-crimson group-hover:text-white/80' : 'text-charcoal/50'}`}>Bahagian A2</span>
+              <h3 className="font-sora text-sm font-semibold text-charcoal mt-1 group-hover:text-white transition-colors">Realiti</h3>
+              <p className="text-[9px] text-charcoal/60 font-light mt-1.5 leading-relaxed group-hover:text-white/70">Kenyataan & Kejadian</p>
+            </button>
+          </div>
 
           {/* Node 5: RIGHT BRANCH 2 - SELA */}
-          <AnimatePresence>
-            {p3Visible && (
-              <motion.button 
-                initial={{ opacity: 0, scale: 0.85, x: '-50%', y: '-50%' }}
-                animate={{ opacity: 1, scale: 1, x: '-50%', y: '-50%' }}
-                exit={{ opacity: 0, scale: 0.85 }}
-                onClick={() => handleNodeClick('sela', '/sela')}
-                className="absolute left-[720px] top-[400px] pointer-events-auto bg-paper border-[1.5px] border-sand-dark hover:border-terracotta p-7 rounded-full w-40 shadow-[0_4px_20px_rgba(28,27,25,0.02)] hover:shadow-[0_10px_30px_rgba(140,107,93,0.08)] cursor-pointer text-center group transition-all duration-300"
-                style={getParallaxStyle(0.7)}
-              >
-                <div className="absolute top-4 right-5 opacity-0 group-hover:opacity-100 transition-opacity text-terracotta">
-                  <ArrowUpRight size={13} />
-                </div>
-                <span className="text-[8px] uppercase tracking-[0.2em] text-terracotta font-semibold">Bahagian B</span>
-                <h2 className="font-sora text-base font-bold text-charcoal mt-1 group-hover:text-terracotta transition-colors">Sela</h2>
-                <div className="w-5 h-[1px] bg-charcoal/15 my-2 mx-auto group-hover:bg-terracotta/50 transition-colors" />
-                <p className="text-[9px] text-charcoal/50 font-light leading-relaxed group-hover:text-terracotta/70">Video, Jeda & Karya</p>
-              </motion.button>
-            )}
-          </AnimatePresence>
+          <div 
+            className="absolute z-10"
+            style={getNodeStyle(0.7, n5, '72%', '50%')}
+          >
+            <button 
+              onClick={() => handleNodeClick('sela', '/sela')}
+              className="bg-paper border-[1.5px] border-sand-dark hover:border-terracotta p-7 rounded-full w-40 shadow-[0_4px_20px_rgba(28,27,25,0.02)] hover:shadow-[0_10px_30px_rgba(140,107,93,0.08)] cursor-pointer text-center group transition-all duration-300 hover:scale-105 active:scale-95"
+            >
+              <div className="absolute top-4 right-5 opacity-0 group-hover:opacity-100 transition-opacity text-terracotta">
+                <ArrowUpRight size={13} />
+              </div>
+              <span className="text-[8px] uppercase tracking-[0.2em] text-terracotta font-semibold">Bahagian B</span>
+              <h2 className="font-sora text-base font-bold text-charcoal mt-1 group-hover:text-terracotta transition-colors">Sela</h2>
+              <div className="w-5 h-[1px] bg-charcoal/15 my-2 mx-auto group-hover:bg-terracotta/50 transition-colors" />
+              <p className="text-[9px] text-charcoal/50 font-light leading-relaxed group-hover:text-terracotta/70">Video, Jeda & Karya</p>
+            </button>
+          </div>
 
         </div>
 
